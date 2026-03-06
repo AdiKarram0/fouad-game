@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكاة بوليمير PAN - فؤاد مرشي</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Tajawal', sans-serif;
+            background-color: #111;
+            color: #fff;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UI Overlay */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .panel {
+            background: rgba(20, 30, 40, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 20px;
+            pointer-events: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        /* Start Screen */
+        .start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(17, 17, 17, 0.9);
+            backdrop-filter: blur(5px);
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .start-content {
+            background: #1a1a2e;
+            padding: 40px 60px;
+            border-radius: 15px;
+            border: 2px solid #4facfe;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(79, 172, 254, 0.4);
+        }
+
+        .start-content h1 { color: #4facfe; margin-top: 0; font-size: 1.8rem; margin-bottom: 20px;}
+        .start-content p { font-size: 1.2rem; margin: 10px 0; color: #ddd; }
+        .start-content .btn-action { margin-top: 30px; font-size: 1.3rem; }
+
+        /* Stage Panel (Center Top) */
+        .stage-panel {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            border: 2px solid #43e97b;
+            min-width: 300px;
+        }
+
+        .stage-panel h2 {
+            margin: 0;
+            font-size: 1.3rem;
+            color: #43e97b;
+            transition: color 0.3s;
+        }
+
+        .stage-panel p {
+            margin: 8px 0 0 0;
+            font-size: 0.95rem;
+        }
+
+        /* Side Buttons */
+        .side-buttons {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.2s, box-shadow 0.2s, background 0.3s;
+            font-size: 1rem;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 242, 254, 0.4);
+        }
+
+        /* Bottom Controls */
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        .slider-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 350px;
+        }
+
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 0.8rem;
+            margin-top: 5px;
+            color: #aaa;
+        }
+
+        .tg-tm-labels span {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        input[type=range] {
+            width: 100%;
+            margin-top: 10px;
+            accent-color: #ff5722;
+        }
+
+        .btn-action {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            padding: 15px 30px;
+            font-size: 1.2rem;
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: #1a1a2e;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid #4facfe;
+            box-shadow: 0 0 30px rgba(79, 172, 254, 0.3);
+            position: relative;
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+            color: #4facfe;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: transparent;
+            color: #fff;
+            border: 1px solid #fff;
+            padding: 5px 10px;
+            box-shadow: none;
+        }
+        
+        .close-btn:hover {
+            background: #fff;
+            color: #000;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.85rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .color-box {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="start-screen">
+        <div class="start-content">
+            <h1>بطاقة هوية - Polyacrylonitrile (PAN)</h1>
+            <p><strong>الاسم:</strong> فؤاد مرشي</p>
+            <p><strong>المدرسة:</strong> راهبات ماريوسف - الناصرة</p>
+            <p><strong>التاريخ:</strong> 06/03/2026</p>
+            <button class="btn-action" onclick="startGame()">ابدأ اللعبة</button>
+        </div>
+    </div>
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Overlay -->
+    <div class="ui-layer">
+        
+        <div style="display: flex; justify-content: center;">
+            <!-- Stage Progress Panel -->
+            <div class="panel stage-panel" id="stage-panel">
+                <h2 id="stage-title">المرحلة 1: المونوميرات</h2>
+                <p id="stage-instruction">اضغط على "ابدأ عملية البلمرة" لربط الجزيئات.</p>
+            </div>
+
+            <!-- Side Action Buttons -->
+            <div class="side-buttons">
+                <button onclick="openModal('uses-modal')">الاستعمالات</button>
+                <button onclick="openModal('env-modal')">البيئة وإعادة التدوير</button>
+                <button onclick="openModal('sources-modal')">المصادر</button>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="panel legend">
+            <div class="legend-item"><div class="color-box" style="background:#444;"></div> كربون (C)</div>
+            <div class="legend-item"><div class="color-box" style="background:#ddd;"></div> هيدروجين (H)</div>
+            <div class="legend-item"><div class="color-box" style="background:#0000ff;"></div> نيتروجين (N)</div>
+        </div>
+
+        <!-- Bottom Controls -->
+        <div class="panel controls">
+            <button id="main-action-btn" class="btn-action" onclick="handleMainAction()">ابدأ عملية البلمرة</button>
+            
+            <div class="slider-container" id="slider-container" style="display: none;">
+                <label id="temp-display">درجة الحرارة: 25 °C</label>
+                <input type="range" id="temp-slider" min="20" max="350" value="25" oninput="updateTemp(this.value)">
+                <div class="slider-labels tg-tm-labels">
+                    <span>Tg = 85°C (التزجج)</span>
+                    <span>Tm = 317°C (الانصهار)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="uses-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeModal('uses-modal')">إغلاق</button>
+            <h2>استعمالات PAN</h2>
+            <p>يُستخدم بولي أكريلونتريل (PAN) بشكل أساسي في:</p>
+            <ul>
+                <li><strong>ألياف الكربون:</strong> يُعتبر المادة الخام لإنتاج ألياف الكربون (تستخدم في الطائرات والسيارات الرياضية).</li>
+                <li><strong>صناعة النسيج:</strong> يُغزل كبديل للصوف (الملابس الشتوية، البطانيات).</li>
+                <li><strong>أغشية الترشيح:</strong> تنقية المياه وغسيل الكلى.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="env-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeModal('env-modal')">إغلاق</button>
+            <h2>البيئة وإعادة التدوير</h2>
+            <p><strong>التأثير البيئي:</strong> بوليمير صناعي غير قابل للتحلل، يساهم في تلوث المحيطات باللدائن الدقيقة.</p>
+            <p><strong>إعادة التدوير:</strong></p>
+            <ul>
+                <li><strong>ميكانيكياً:</strong> تذويب الألياف وإعادة غزلها (جودة أقل).</li>
+                <li><strong>كيميائياً:</strong> تفكيك البوليمير (مكلف ويتطلب طاقة).</li>
+                <li>عند حرقه قد يطلق غازات سامة مثل سيانيد الهيدروجين (HCN).</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="sources-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeModal('sources-modal')">إغلاق</button>
+            <h2>المصادر</h2>
+            <ul>
+                <li>كتاب الكيمياء المنهجي - وزارة التربية والتعليم.</li>
+                <li>Polymer Science and Technology, Fried J.R.</li>
+                <li>ويكيبيديا (Polyacrylonitrile).</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // Start Game Logic
+        function startGame() {
+            const startScreen = document.getElementById('start-screen');
+            startScreen.style.opacity = '0';
+            setTimeout(() => {
+                startScreen.style.display = 'none';
+            }, 500);
+        }
+
+        // Modal Logic
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        // Game State
+        let currentStage = 1;
+        let isPolymerized = false;
+        let temperature = 25;
+        const Tg = 85;
+        const Tm = 317;
+
+        const mainBtn = document.getElementById('main-action-btn');
+        const sliderContainer = document.getElementById('slider-container');
+        const stageTitle = document.getElementById('stage-title');
+        const stageInst = document.getElementById('stage-instruction');
+        const stagePanel = document.getElementById('stage-panel');
+
+        function setStage(stage) {
+            currentStage = stage;
+            if (stage === 1) {
+                stageTitle.innerText = "المرحلة 1: المونوميرات";
+                stageInst.innerText = "هذه جزيئات الأكريلونتريل. اضغط على البلمرة لربطها.";
+                stagePanel.style.borderColor = "#43e97b";
+                stageTitle.style.color = "#43e97b";
+            } else if (stage === 2) {
+                stageTitle.innerText = "المرحلة 2: السلسلة البوليميرية";
+                stageInst.innerText = "تمت البلمرة بنجاح! استخدم شريط الحرارة لتتجاوز نقطة التزجج (85°C).";
+                stagePanel.style.borderColor = "#a18cd1";
+                stageTitle.style.color = "#a18cd1";
+                mainBtn.style.display = 'none';
+                sliderContainer.style.display = 'flex';
+            } else if (stage === 3) {
+                stageTitle.innerText = "المرحلة 3: المرونة (تجاوز Tg)";
+                stageInst.innerText = "السلسلة أصبحت مرنة! استمر برفع الحرارة للوصول للانصهار (317°C).";
+                stagePanel.style.borderColor = "#f6d365";
+                stageTitle.style.color = "#f6d365";
+            } else if (stage === 4) {
+                stageTitle.innerText = "المرحلة 4: الانصهار والتحلل";
+                stageInst.innerText = "تجاوزت الـ Tm! البوليمير انصهر وتحلل. اكتملت التجربة.";
+                stagePanel.style.borderColor = "#ff4500";
+                stageTitle.style.color = "#ff4500";
+                
+                mainBtn.style.display = 'block';
+                mainBtn.innerText = "إعادة التجربة";
+                mainBtn.style.background = "linear-gradient(135deg, #ff0844 0%, #ffb199 100%)";
+            }
+        }
+
+        function handleMainAction() {
+            if (currentStage === 1) {
+                startPolymerization();
+                setStage(2);
+            } else if (currentStage === 4) {
+                window.location.reload(); // Reset the experiment
+            }
+        }
+
+        function updateTemp(val) {
+            temperature = parseInt(val);
+            document.getElementById('temp-display').innerText = `درجة الحرارة: ${temperature} °C`;
+            
+            if (currentStage === 2 && temperature >= Tg && temperature < Tm) {
+                setStage(3);
+            } else if (currentStage === 3 && temperature >= Tm) {
+                setStage(4);
+            } else if (currentStage === 4 && temperature < Tm) {
+                setStage(3); // Allow cooling back down visually
+                mainBtn.style.display = 'none'; // Hide reset if they go back
+            } else if (currentStage === 3 && temperature < Tg) {
+                setStage(2);
+            }
+        }
+
+        // --- Three.js Setup ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x111111, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 18);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        // Materials
+        const matCarbon = new THREE.MeshPhongMaterial({ color: 0x333333, shininess: 100 });
+        const matHydrogen = new THREE.MeshPhongMaterial({ color: 0xdddddd, shininess: 50 });
+        const matNitrogen = new THREE.MeshPhongMaterial({ color: 0x1e90ff, shininess: 100 });
+        const matBond = new THREE.MeshPhongMaterial({ color: 0xaaaaaa });
+        const matMelted = new THREE.MeshPhongMaterial({ color: 0xff4500, transparent: true, opacity: 0.8 });
+
+        const monomers = [];
+        const numMonomers = 6;
+        const polymerBonds = [];
+
+        function createAtom(radius, material, position) {
+            const geo = new THREE.SphereGeometry(radius, 32, 32);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.copy(position);
+            return mesh;
+        }
+
+        function createBond(start, end, thickness = 0.1) {
+            const distance = start.distanceTo(end);
+            const geo = new THREE.CylinderGeometry(thickness, thickness, distance, 8);
+            const mesh = new THREE.Mesh(geo, matBond);
+            const midPoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+            mesh.position.copy(midPoint);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(end, start).normalize());
+            return mesh;
+        }
+
+        function buildMonomer() {
+            const group = new THREE.Group();
+            
+            const pC1 = new THREE.Vector3(-1.2, 0, 0); 
+            const pC2 = new THREE.Vector3(0, 0, 0);    
+            const pC3 = new THREE.Vector3(0, 1.4, 0);  
+            const pN  = new THREE.Vector3(0, 2.6, 0);  
+            
+            const pH1 = new THREE.Vector3(-1.8, 0.8, 0);
+            const pH2 = new THREE.Vector3(-1.8, -0.8, 0);
+            const pH3 = new THREE.Vector3(0.8, -0.5, 0);
+
+            const c1 = createAtom(0.4, matCarbon, pC1);
+            const c2 = createAtom(0.4, matCarbon, pC2);
+            const c3 = createAtom(0.4, matCarbon, pC3);
+            const n1 = createAtom(0.4, matNitrogen, pN);
+            
+            const h1 = createAtom(0.25, matHydrogen, pH1);
+            const h2 = createAtom(0.25, matHydrogen, pH2);
+            const h3 = createAtom(0.25, matHydrogen, pH3);
+
+            const bC1C2_1 = createBond(new THREE.Vector3(-1.2, 0.15, 0), new THREE.Vector3(0, 0.15, 0)); 
+            const bC1C2_2 = createBond(new THREE.Vector3(-1.2, -0.15, 0), new THREE.Vector3(0, -0.15, 0)); 
+            
+            const bC2C3 = createBond(pC2, pC3);
+            const bC3N_1 = createBond(new THREE.Vector3(-0.15, 1.4, 0), new THREE.Vector3(-0.15, 2.6, 0)); 
+            const bC3N_2 = createBond(new THREE.Vector3(0, 1.4, 0), new THREE.Vector3(0, 2.6, 0));
+            const bC3N_3 = createBond(new THREE.Vector3(0.15, 1.4, 0), new THREE.Vector3(0.15, 2.6, 0));
+
+            const bC1H1 = createBond(pC1, pH1);
+            const bC1H2 = createBond(pC1, pH2);
+            const bC2H3 = createBond(pC2, pH3);
+
+            group.add(c1, c2, c3, n1, h1, h2, h3);
+            group.add(bC1C2_1, bC1C2_2, bC2C3, bC3N_1, bC3N_2, bC3N_3, bC1H1, bC1H2, bC2H3);
+            
+            group.userData = {
+                originalBonds: [bC1C2_1, bC1C2_2],
+                c1Pos: pC1,
+                c2Pos: pC2,
+                randomAxis: new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize(),
+                randomSpeed: Math.random() * 0.02 + 0.01,
+                targetPos: new THREE.Vector3(),
+                originalPos: new THREE.Vector3(),
+                atoms: [c1, c2, c3, n1, h1, h2, h3]
+            };
+            return group;
+        }
+
+        // Init Monomers
+        for (let i = 0; i < numMonomers; i++) {
+            const monomer = buildMonomer();
+            monomer.position.set((Math.random() - 0.5) * 15, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 5);
+            monomer.userData.originalPos.copy(monomer.position);
+            monomers.push(monomer);
+            scene.add(monomer);
+        }
+
+        function startPolymerization() {
+            isPolymerized = true;
+            const spacing = 2.4;
+            const startX = -((numMonomers - 1) * spacing) / 2;
+
+            monomers.forEach((m, index) => {
+                m.userData.targetPos.set(startX + index * spacing, 0, 0);
+                m.userData.originalBonds[1].visible = false;
+                m.userData.originalBonds[0].position.set(-0.6, 0, 0); 
+            });
+
+            for (let i = 0; i < numMonomers - 1; i++) {
+                const start = new THREE.Vector3(startX + i * spacing, 0, 0); 
+                const end = new THREE.Vector3(startX + (i+1) * spacing - 1.2, 0, 0);
+                const linkBond = createBond(start, end, 0.1);
+                linkBond.material.color.setHex(0x38f9d7); 
+                linkBond.scale.y = 0; 
+                scene.add(linkBond);
+                polymerBonds.push({mesh: linkBond, targetPos: linkBond.position.clone()});
+            }
+        }
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+
+            let wiggleAmount = 0;
+            let meltFactor = 0;
+
+            if (temperature >= Tg && temperature < Tm) {
+                wiggleAmount = (temperature - Tg) * 0.0005;
+            } else if (temperature >= Tm) {
+                meltFactor = (temperature - Tm) * 0.02;
+            }
+
+            monomers.forEach((m, index) => {
+                if (!isPolymerized) {
+                    m.position.y += Math.sin(time * 2 + index) * 0.01;
+                    m.rotateOnAxis(m.userData.randomAxis, m.userData.randomSpeed);
+                } else {
+                    m.position.lerp(m.userData.targetPos, 0.05);
+                    m.quaternion.slerp(new THREE.Quaternion(), 0.05); 
+
+                    if (wiggleAmount > 0 && meltFactor === 0) {
+                        m.position.y = m.userData.targetPos.y + Math.sin(time * 10 + index) * wiggleAmount * 10;
+                        m.position.z = m.userData.targetPos.z + Math.cos(time * 8 + index) * wiggleAmount * 10;
+                    }
+
+                    if (meltFactor > 0) {
+                        m.position.y += (Math.random() - 0.5) * meltFactor;
+                        m.position.z += (Math.random() - 0.5) * meltFactor;
+                        m.position.x += (Math.random() - 0.5) * meltFactor;
+                        
+                        m.userData.atoms.forEach(atom => { atom.material = matMelted; });
+                    } else {
+                        m.userData.atoms[0].material = matCarbon;
+                        m.userData.atoms[1].material = matCarbon;
+                        m.userData.atoms[2].material = matCarbon;
+                        m.userData.atoms[3].material = matNitrogen;
+                        m.userData.atoms[4].material = matHydrogen;
+                        m.userData.atoms[5].material = matHydrogen;
+                        m.userData.atoms[6].material = matHydrogen;
+                    }
+                }
+            });
+
+            if (isPolymerized) {
+                polymerBonds.forEach((bondObj, index) => {
+                    if (bondObj.mesh.scale.y < 1 && meltFactor === 0) {
+                        bondObj.mesh.scale.y += 0.02;
+                    }
+                    if (wiggleAmount > 0 && meltFactor === 0) {
+                        bondObj.mesh.position.y = bondObj.targetPos.y + Math.sin(time * 10 + index + 0.5) * wiggleAmount * 10;
+                        bondObj.mesh.position.z = bondObj.targetPos.z + Math.cos(time * 8 + index + 0.5) * wiggleAmount * 10;
+                    }
+                    bondObj.mesh.visible = meltFactor === 0;
+                });
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        setStage(1);
+        animate();
+    </script>
+</body>
+</html>
